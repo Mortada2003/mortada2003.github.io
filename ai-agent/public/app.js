@@ -6,7 +6,7 @@ const state = { tab: 'dashboard', period: '30d', me: null, convFilter: 'all', or
 
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const STATUS = { new: 'جديد', confirmed: 'مؤكد', shipped: 'بالتوصيل', delivered: 'تم التسليم', cancelled: 'ملغي' };
-const CH = { messenger: 'f', instagram: 'ig', test: 't' };
+const CH = { messenger: 'f', instagram: 'ig', whatsapp: 'w', test: 't' };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n = (v) => Number(v || 0).toLocaleString('en-US');
@@ -288,7 +288,7 @@ async function loadChat(quiet) {
   if (state.chatId !== id) return;
   const c = d.conversation;
   document.getElementById('cName').textContent = c.name || 'زبون';
-  document.getElementById('cSub').textContent = ({ messenger: 'ماسنجر', instagram: 'انستغرام', test: 'محادثة تجربة (ما تنرسل لميتا)' })[c.channel] || '';
+  document.getElementById('cSub').textContent = ({ messenger: 'ماسنجر', instagram: 'انستغرام', whatsapp: 'واتساب', test: 'محادثة تجربة (ما تنرسل لميتا)' })[c.channel] || '';
   document.getElementById('cText').placeholder = state.testMode ? 'اكتب كأنك زبون...' : 'اكتب رد للزبون...';
   const mb = document.getElementById('modeBar');
   mb.innerHTML = c.mode === 'ai'
@@ -432,31 +432,38 @@ async function orderForm() {
 
 // ---------------- products ----------------
 async function products() {
-  $app.innerHTML = header('المنتجات', `<button class="act" id="addP">+ منتج</button>`) + `<main id="plist"><div class="empty">...</div></main>`;
+  $app.innerHTML = header('المنتجات', `<button class="act" id="addP">➕ إضافة منتج</button>`) + `<main id="plist"><div class="empty">...</div></main>`;
   document.getElementById('addP').onclick = () => productForm();
   const { items } = await api('/products');
   const el = document.getElementById('plist'); if (!el) return;
   el.innerHTML = `<div class="help" style="margin:0 0 12px">الذكاء يبيع فقط المنتجات الموجودة هنا وبنفس الأسعار.</div>` + (items.length ? `<div class="list">${items.map((p) => `
     <div class="li" data-id="${p.id}">
       ${p.image ? `<img class="prod-img" src="${esc(p.image)}" alt="">` : '<div class="prod-img">📦</div>'}
-      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.variants || p.description || '')}</div>
+      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc([p.colors, p.sizes].filter(Boolean).join(' • ') || p.variants || p.description || '')}</div>
       <div>${p.inStock === false ? '<span class="pill cancelled">نافذ</span>' : '<span class="pill new">متوفر</span>'} ${p.active === false ? '<span class="pill shipped">مخفي عن الذكاء</span>' : ''}</div></div>
       <div class="end"><div class="amount num">${n(p.price)}</div><div class="muted">د.ع</div></div>
-    </div>`).join('')}</div>` : '<div class="empty">ماكو منتجات. اضغط "+ منتج".</div>');
+    </div>`).join('')}</div>` : '<div class="empty">ماكو منتجات بعد.<br>اضغط "➕ إضافة منتج" وضيف الاسم والسعر والألوان والقياسات والوصف.</div>');
   el.onclick = (e) => { const li = e.target.closest('.li'); if (li) productForm(items.find((x) => x.id === li.dataset.id)); };
 }
 
 function productForm(p) {
   const isNew = !p; p = p || { inStock: true, active: true };
-  sheet(`<h2>${isNew ? 'منتج جديد' : 'تعديل منتج'}</h2><form id="pf">
-    <label class="f"><span>اسم المنتج</span><input class="in" name="name" value="${esc(p.name)}" required></label>
-    <label class="f"><span>السعر (د.ع)</span><input class="in" name="price" type="number" min="0" step="250" value="${esc(p.price)}" required></label>
-    <label class="f"><span>الخيارات (القياسات / الألوان)</span><input class="in" name="variants" value="${esc(p.variants)}" placeholder="M, L, XL - أسود، أبيض"></label>
-    <label class="f"><span>الوصف</span><textarea class="in" name="description" placeholder="الخامة، المواصفات، أي شي يفيد الذكاء">${esc(p.description)}</textarea></label>
+  sheet(`<h2>${isNew ? '➕ إضافة منتج' : 'تعديل منتج'}</h2><form id="pf">
+    <label class="f"><span>اسم المنتج</span><input class="in" name="name" value="${esc(p.name)}" placeholder="مثلاً: هودي شتوي" required></label>
+    <label class="f"><span>السعر (د.ع)</span><input class="in" name="price" type="number" min="0" step="250" inputmode="numeric" value="${esc(p.price)}" required></label>
+    <label class="f"><span>🎨 الألوان المتوفرة</span><input class="in" name="colors" value="${esc(p.colors)}" placeholder="أسود، أبيض، رصاصي، زيتوني"></label>
+    <div class="help">افصل بين الألوان بفارزة.</div>
+    <label class="f"><span>📏 القياسات المتوفرة</span><input class="in" name="sizes" value="${esc(p.sizes)}" placeholder="M, L, XL, XXL"></label>
+    <label class="f"><span>📝 وصف المنتج</span><textarea class="in" name="description" rows="6" placeholder="اكتب كل شي يفيد الزبون، والوكيل يجاوب منه:
+- نوع القماش: قطن تركي 100%
+- القصة: أوفر سايز
+- القياس L يناسب وزن 70-80 كغم
+- الغسيل: بالماي البارد">${esc(p.description)}</textarea></label>
+    <label class="f"><span>خيارات أخرى (اختياري)</span><input class="in" name="variants" value="${esc(p.variants)}" placeholder="مثلاً: طبعة على الظهر +3000"></label>
     <label class="f"><span>رابط صورة (اختياري)</span><input class="in" name="image" value="${esc(p.image)}" dir="ltr"></label>
-    <label class="check"><input type="checkbox" name="inStock" ${p.inStock !== false ? 'checked' : ''}> متوفر</label>
-    <label class="check"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> يعرضه الذكاء للزبائن</label>
-    <div style="display:flex;gap:8px"><button class="btn" style="flex:1">حفظ</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">حذف</button>'}</div>
+    <label class="check"><input type="checkbox" name="inStock" ${p.inStock !== false ? 'checked' : ''}> متوفر بالمخزن</label>
+    <label class="check"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> الوكيل يعرضه للزبائن</label>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1">حفظ المنتج</button>${isNew ? '' : '<button type="button" class="btn danger" id="del">حذف</button>'}</div>
   </form>`, (el, close) => {
     el.querySelector('#pf').onsubmit = async (e) => {
       e.preventDefault();
@@ -464,7 +471,7 @@ function productForm(p) {
       f.inStock = !!f.inStock; f.active = !!f.active;
       try {
         await api(isNew ? '/products' : '/products/' + p.id, { method: isNew ? 'POST' : 'PATCH', body: f });
-        close(); toast('انحفظ'); products();
+        close(); toast('انحفظ المنتج'); products();
       } catch (err) { toast(err.message, true); }
     };
     const d = el.querySelector('#del');
@@ -514,6 +521,13 @@ function ruleForm(r) {
 }
 
 // ---------------- settings ----------------
+const ACCOUNTS = [
+  { k: 'messenger', icon: '💬', name: 'فيسبوك ماسنجر', color: '#1877f2' },
+  { k: 'instagram', icon: '📸', name: 'انستغرام', color: '#d6249f' },
+  { k: 'whatsapp', icon: '🟢', name: 'واتساب', color: '#25d366' },
+  { k: 'tiktok', icon: '🎵', name: 'تيك توك', color: '#111' },
+];
+
 async function settings() {
   $app.innerHTML = header('الإعدادات', `<button class="act" id="logout">خروج</button>`) + `<main id="sbox"><div class="empty">...</div></main>`;
   document.getElementById('logout').onclick = async () => { await api('/logout', { method: 'POST', body: {} }); showLogin(); };
@@ -522,33 +536,81 @@ async function settings() {
   const lock = (k) => (s.locked.includes(k) ? 'disabled title="مضبوط من متغيرات البيئة"' : '');
   const inp = (k, label, attrs = '') => `<label class="f"><span>${label}</span><input class="in" name="${k}" value="${esc(s[k])}" ${attrs} ${lock(k)}></label>`;
   const admin = state.me.role === 'admin';
+  const enabledKey = { messenger: 'enableMessenger', instagram: 'enableInstagram', whatsapp: 'enableWhatsapp' };
+
+  const accFields = {
+    messenger: `
+      ${inp('metaPageToken', 'Page Access Token', 'dir="ltr" autocomplete="off"')}
+      ${inp('metaPageId', 'Page ID (رقم الصفحة)', 'dir="ltr"')}
+      ${inp('metaAppSecret', 'App Secret', 'dir="ltr" autocomplete="off"')}
+      <div class="help">من developers.facebook.com ← تطبيقك ← Messenger ← Settings. اشترك بالـ Webhook بـ: messages, message_echoes, feed.</div>`,
+    instagram: `
+      ${inp('metaIgId', 'Instagram Account ID', 'dir="ltr"')}
+      <div class="help">انستغرام يستخدم نفس Page Access Token مال الفيسبوك. لازم حساب الانستا يكون Business أو Creator ومربوط بالصفحة. اشترك بالـ Webhook بـ: messages, comments.</div>`,
+    whatsapp: `
+      ${inp('waPhoneNumberId', 'Phone Number ID', 'dir="ltr"')}
+      ${inp('waToken', 'Access Token (دائمي من System User)', 'dir="ltr" autocomplete="off"')}
+      ${inp('waAppSecret', 'App Secret (بس إذا واتساب بتطبيق ميتا ثاني)', 'dir="ltr" autocomplete="off"')}
+      <div class="help">من developers.facebook.com ← تطبيقك ← WhatsApp ← API Setup. حط نفس رابط الـ Webhook والـ Verify Token اللي فوك، واشترك بـ: messages.<br>⚠️ الرقم اللي تربطه ما يبقى شغال على تطبيق واتساب العادي (إلا إذا تستخدم ميزة Coexistence بواتساب بزنس).</div>`,
+    tiktok: `
+      ${inp('tiktokUsername', 'اسم حسابك بتيك توك', 'dir="ltr" placeholder="@yourshop"')}
+      <div class="help">⚠️ تيك توك ما فاتح للرسائل الخاصة API للعموم. الربط متاح بس لشركاء تيك توك المعتمدين. خزّن حسابك هنا، وأول ما تفتح تيك توك الربط نفعّله. هسه حط بالبايو رابط الواتساب أو الانستا حتى الزبائن يراسلونك هناك والوكيل يرد.</div>`,
+  };
+
+  const accountCard = (a) => {
+    const on = a.k !== 'tiktok' && s.connected[a.k];
+    const count = s.channelCounts[a.k] || 0;
+    const status = a.k === 'tiktok' ? '<span class="pill shipped">قريباً</span>' : on ? '<span class="pill new">مربوط</span>' : '<span class="pill cancelled">مو مربوط</span>';
+    return `<div class="acc" data-acc="${a.k}">
+      <div class="acc-head">
+        <div class="acc-ico" style="background:${a.color}">${a.icon}</div>
+        <div style="flex:1"><div style="font-weight:800">${a.name}</div><div class="muted">${status} ${count ? `• ${n(count)} محادثة` : ''}</div></div>
+        <span class="chev acc-arrow">‹</span>
+      </div>
+      <div class="acc-body hidden">
+        ${enabledKey[a.k] ? `<label class="check"><input type="checkbox" name="${enabledKey[a.k]}" ${s[enabledKey[a.k]] !== false ? 'checked' : ''}> الوكيل يرد على ${a.name}</label>` : ''}
+        ${accFields[a.k]}
+        ${a.k !== 'tiktok' ? `<button type="button" class="btn ghost sm" data-check="${a.k}">🔌 فحص الاتصال</button><div class="help check-out" style="margin-top:8px"></div>` : ''}
+      </div>
+    </div>`;
+  };
+
   el.innerHTML = `<form id="sf">
+    ${admin ? `<section class="card">
+      <div class="sec-title">🔗 الحسابات</div>
+      <div class="help">اربط حساباتك حتى الوكيل يرد على زبائنك. اضغط على أي حساب حتى تفتحه، وبعد ما تحط المعلومات اضغط "حفظ الإعدادات" وبعدها "فحص الاتصال".</div>
+      ${ACCOUNTS.map(accountCard).join('')}
+      <div class="sec-title" style="margin-top:16px;font-size:14px">رابط الـ Webhook (لفيسبوك وانستغرام وواتساب)</div>
+      <label class="f"><div class="copy"><input class="in" readonly value="${esc(s.webhookUrl)}"><button type="button" class="btn ghost sm" data-copy="${esc(s.webhookUrl)}">نسخ</button></div></label>
+      <label class="f"><span>Verify Token</span><div class="copy"><input class="in" name="metaVerifyToken" value="${esc(s.metaVerifyToken)}" ${lock('metaVerifyToken')}><button type="button" class="btn ghost sm" data-copy="${esc(s.metaVerifyToken)}">نسخ</button></div></label>
+    </section>` : ''}
+
     <section class="card">
-      <div class="sec-title">🏪 المتجر</div>
+      <div class="sec-title">🏪 معلومات المتجر</div>
+      <div class="help">الوكيل يرد على الزبائن من هاي المعلومات. كل ما تكتب تفاصيل أكثر، يجاوب أحسن. (الألوان والقياسات والوصف لكل منتج تكتبها من تبويب المنتجات.)</div>
       ${inp('storeName', 'اسم المتجر')}
-      <label class="f"><span>معلومات المتجر (الذكاء يعتمد عليها)</span><textarea class="in" name="storeInfo" rows="5">${esc(s.storeInfo)}</textarea></label>
-      <div class="help">اكتب: شنو تبيع، مدة التوصيل، طريقة الدفع، سياسة الاسترجاع، العنوان، أوقات الدوام...</div>
-      <div class="two">${inp('deliveryBaghdad', 'توصيل بغداد', 'type="number"')}${inp('deliveryProvinces', 'توصيل المحافظات', 'type="number"')}</div>
+      <label class="f"><span>معلومات المتجر</span><textarea class="in" name="storeInfo" rows="9" placeholder="مثال:
+- نبيع ملابس رجالية ونسائية
+- التوصيل لكل محافظات العراق خلال 1-3 أيام
+- الدفع عند الاستلام
+- التبديل خلال 3 أيام إذا القياس ما ضبط
+- أوقات الدوام: 10 الصبح لـ 10 بالليل
+- العنوان: بغداد - الكرادة">${esc(s.storeInfo)}</textarea></label>
+      <div class="two">${inp('deliveryBaghdad', 'توصيل بغداد (د.ع)', 'type="number" inputmode="numeric"')}${inp('deliveryProvinces', 'توصيل المحافظات (د.ع)', 'type="number" inputmode="numeric"')}</div>
+      <button type="button" class="btn ghost block" id="toProducts">📦 إدارة المنتجات (الألوان، القياسات، الوصف)</button>
     </section>
+
     <section class="card">
-      <div class="sec-title">🤖 الذكاء الاصطناعي</div>
-      <label class="f"><span>تعليمات للذكاء (الأسلوب واللهجة)</span><textarea class="in" name="aiInstructions" rows="5">${esc(s.aiInstructions)}</textarea></label>
+      <div class="sec-title">🤖 الوكيل الذكي</div>
+      <label class="f"><span>تعليمات للوكيل (الأسلوب واللهجة)</span><textarea class="in" name="aiInstructions" rows="5">${esc(s.aiInstructions)}</textarea></label>
       ${inp('replyDelaySeconds', 'ينتظر كم ثانية قبل ما يرد (حتى يجمع رسائل الزبون)', 'type="number" min="0"')}
-      <label class="check"><input type="checkbox" name="staffReplyTakesOver" ${s.staffReplyTakesOver ? 'checked' : ''}> إذا موظف رد من صندوق ميتا، الذكاء يوكف بهذيج المحادثة</label>
+      <label class="check"><input type="checkbox" name="staffReplyTakesOver" ${s.staffReplyTakesOver ? 'checked' : ''}> إذا موظف رد من صندوق ميتا، الوكيل يوكف بهذيج المحادثة</label>
       ${admin ? `${inp('anthropicApiKey', 'مفتاح Claude API', 'dir="ltr" autocomplete="off"')}
       <div class="help">من console.anthropic.com ← API Keys.</div>
       <div class="two">${inp('model', 'الموديل', 'dir="ltr"')}
       <label class="f"><span>مستوى التفكير</span><select class="in" name="effort">${['low', 'medium', 'high'].map((e) => `<option ${s.effort === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label></div>` : ''}
     </section>
-    ${admin ? `<section class="card">
-      <div class="sec-title">🔗 ربط فيسبوك وانستغرام</div>
-      <label class="f"><span>رابط الـ Webhook (الصقه بتطبيق ميتا)</span><div class="copy"><input class="in" readonly value="${esc(s.webhookUrl)}"><button type="button" class="btn ghost sm" data-copy="${esc(s.webhookUrl)}">نسخ</button></div></label>
-      <label class="f"><span>Verify Token</span><div class="copy"><input class="in" name="metaVerifyToken" value="${esc(s.metaVerifyToken)}" ${lock('metaVerifyToken')}><button type="button" class="btn ghost sm" data-copy="${esc(s.metaVerifyToken)}">نسخ</button></div></label>
-      ${inp('metaPageToken', 'Page Access Token', 'dir="ltr" autocomplete="off"')}
-      ${inp('metaAppSecret', 'App Secret', 'dir="ltr" autocomplete="off"')}
-      <div class="two">${inp('metaPageId', 'Page ID', 'dir="ltr"')}${inp('metaIgId', 'Instagram ID', 'dir="ltr"')}</div>
-    </section>` : ''}
-    <button class="btn block" style="margin-bottom:14px">حفظ الإعدادات</button>
+    <button class="btn block save-sticky">💾 حفظ الإعدادات</button>
   </form>
   <section class="card">
     <div class="sec-title">🔒 تغيير كلمة المرور</div>
@@ -561,11 +623,25 @@ async function settings() {
     <form id="uf" style="margin-top:12px"><div class="two"><input class="in" name="username" placeholder="اسم المستخدم"><input class="in" name="password" type="password" placeholder="كلمة المرور"></div><button class="btn ghost block" style="margin-top:8px">+ إضافة موظف</button></form>
   </section>` : ''}`;
 
+  el.querySelectorAll('.acc-head').forEach((h) => (h.onclick = () => {
+    const acc = h.parentElement;
+    acc.querySelector('.acc-body').classList.toggle('hidden');
+    acc.classList.toggle('open');
+  }));
+  el.querySelectorAll('[data-check]').forEach((b) => (b.onclick = async () => {
+    const out = b.nextElementSibling;
+    out.textContent = '...جاري الفحص'; out.style.color = '';
+    try { const r = await api('/accounts/check', { method: 'POST', body: { kind: b.dataset.check } }); out.textContent = '✅ ' + r.text; out.style.color = 'var(--mint)'; }
+    catch (err) { out.textContent = '❌ ' + err.message; out.style.color = 'var(--red)'; }
+  }));
+  document.getElementById('toProducts').onclick = () => go('products');
   el.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast('انسخ'); }));
   document.getElementById('sf').onsubmit = async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    f.staffReplyTakesOver = !!f.staffReplyTakesOver;
+    for (const k of ['staffReplyTakesOver', 'enableMessenger', 'enableInstagram', 'enableWhatsapp']) {
+      if (k === 'staffReplyTakesOver' || e.target.querySelector(`[name=${k}]`)) f[k] = !!f[k];
+    }
     try { await api('/settings', { method: 'PUT', body: f }); toast('انحفظت الإعدادات'); settings(); } catch (err) { toast(err.message, true); }
   };
   document.getElementById('pw').onsubmit = async (e) => {

@@ -9,8 +9,7 @@ function graph(p) {
   return `${base}/${setting('graphVersion') || 'v21.0'}/${p}`;
 }
 
-async function call(method, p, body) {
-  const token = setting('metaPageToken');
+async function call(method, p, body, token = setting('metaPageToken')) {
   if (!token) throw new Error('Meta page token is not set');
   const url = graph(p) + (p.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(token);
   const res = await fetch(url, {
@@ -26,13 +25,14 @@ async function call(method, p, body) {
 }
 
 export function verifySignature(rawBody, header) {
-  const secret = setting('metaAppSecret');
-  if (!secret) return true; // not configured: accept (set the app secret in production!)
+  const secrets = [setting('metaAppSecret'), setting('waAppSecret')].filter(Boolean);
+  if (!secrets.length) return true; // not configured: accept (set the app secret in production!)
   if (!header || !header.startsWith('sha256=')) return false;
-  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
-  const a = Buffer.from(expected);
   const b = Buffer.from(header);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return secrets.some((secret) => {
+    const a = Buffer.from('sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex'));
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  });
 }
 
 function chunks(text, size = 1900) {
@@ -92,4 +92,53 @@ export async function profileName(channel, userId) {
 
 export function configured() {
   return Boolean(setting('metaPageToken'));
+}
+
+// ---------- WhatsApp Cloud API ----------
+export function waConfigured() {
+  return Boolean(setting('waToken') && setting('waPhoneNumberId'));
+}
+
+export async function waSendText(to, text) {
+  const token = setting('waToken');
+  const phoneId = setting('waPhoneNumberId');
+  if (!token || !phoneId) throw new Error('WhatsApp token or phone number ID is not set');
+  const mids = [];
+  for (const part of chunks(text, 4000)) {
+    const r = await call('POST', `${phoneId}/messages`, {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'text',
+      text: { preview_url: false, body: part },
+    }, token);
+    const mid = r.messages?.[0]?.id;
+    if (mid) { sentMids.add(mid); mids.push(mid); }
+  }
+  return mids;
+}
+
+export async function waMarkRead(messageId) {
+  try {
+    await call('POST', `${setting('waPhoneNumberId')}/messages`, { messaging_product: 'whatsapp', status: 'read', message_id: messageId }, setting('waToken'));
+  } catch {}
+}
+
+// ---------- connection checks for the Accounts screen ----------
+export async function checkConnection(kind) {
+  if (kind === 'messenger') {
+    const r = await call('GET', 'me?fields=id,name');
+    return `متصل بالصفحة: ${r.name} (${r.id})`;
+  }
+  if (kind === 'instagram') {
+    const page = await call('GET', 'me?fields=instagram_business_account{id,username}');
+    const ig = page.instagram_business_account;
+    if (!ig) throw new Error('ماكو حساب انستغرام Business مربوط بهاي الصفحة');
+    return `متصل بانستغرام: @${ig.username || ''} (${ig.id})`;
+  }
+  if (kind === 'whatsapp') {
+    const r = await call('GET', `${setting('waPhoneNumberId')}?fields=display_phone_number,verified_name`, null, setting('waToken'));
+    return `متصل بواتساب: ${r.verified_name || ''} ${r.display_phone_number || ''}`;
+  }
+  throw new Error('غير مدعوم');
 }

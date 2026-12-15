@@ -20,7 +20,7 @@ function ensureConv(channel, psid, name) {
     const now = Date.now();
     c = { id: id(), channel, psid, name: name || '', mode: 'ai', handoff: null, unread: 0, createdAt: now, lastAt: now, lastText: '' };
     get().conversations.push(c);
-    if (!name && channel !== 'test' && meta.configured()) {
+    if (!name && (channel === 'messenger' || channel === 'instagram') && meta.configured()) {
       meta.profileName(channel, psid).then((n) => { if (n) { c.name = n; save(); } });
     }
   }
@@ -46,6 +46,7 @@ export function history(convId, limit = 40) {
 
 export async function onCustomerMessage({ channel, psid, text, images, mid, name }) {
   const conv = ensureConv(channel, psid, name);
+  if (name && !conv.name) conv.name = name;
   if (mid && get().messages.some((m) => m.mid === mid)) return conv; // Meta retry
   addMessage(conv, 'customer', text, { images: images || [], mid });
   conv.lastCustomerAt = Date.now();
@@ -57,13 +58,21 @@ export async function onCustomerMessage({ channel, psid, text, images, mid, name
     return conv;
   }
 
-  if (conv.mode !== 'ai' || !get().settings.aiEnabled) {
+  if (conv.mode !== 'ai' || !get().settings.aiEnabled || !channelEnabled(channel)) {
     conv.unread = (conv.unread || 0) + 1;
     save();
     return conv;
   }
   schedule(conv);
   return conv;
+}
+
+export function channelEnabled(channel) {
+  const s = get().settings;
+  if (channel === 'messenger') return s.enableMessenger !== false;
+  if (channel === 'instagram') return s.enableInstagram !== false;
+  if (channel === 'whatsapp') return s.enableWhatsapp !== false;
+  return true;
 }
 
 // A message the page sent that this server did not send (staff replied from Meta Business Suite).
@@ -128,7 +137,7 @@ async function respond(convId) {
   timers.delete(convId);
   if (running.has(convId)) { setTimeout(() => respond(convId), 1500); return; }
   const conv = getConv(convId);
-  if (!conv || conv.mode !== 'ai' || !get().settings.aiEnabled) return;
+  if (!conv || conv.mode !== 'ai' || !get().settings.aiEnabled || !channelEnabled(conv.channel)) return;
   running.add(convId);
   try {
     const hist = history(convId, 40);
@@ -153,7 +162,7 @@ async function deliver(conv, from, text) {
   let mids = [];
   if (conv.channel !== 'test') {
     try {
-      mids = await meta.sendText(conv.psid, text);
+      mids = conv.channel === 'whatsapp' ? await meta.waSendText(conv.psid, text) : await meta.sendText(conv.psid, text);
     } catch (e) {
       conv.lastError = e.message;
       addMessage(conv, from, text, { failed: true, error: e.message });

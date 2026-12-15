@@ -155,3 +155,12 @@ textarea.in { min-height: 90px; resize: vertical; line-height: 1.6; }
 .item-row { display: grid; grid-template-columns: 1fr 70px 34px; gap: 6px; margin-bottom: 6px; }
 
 .mode-bar .err { flex-basis: 100%; order: 9; color: #ffb4b4; font-size: 12px; line-height: 1.5; word-break: break-word; }
+
+.ch.whatsapp { background: #25d366; }
+.acc { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--card2); overflow: hidden; }
+.acc-head { display: flex; align-items: center; gap: 12px; padding: 12px; cursor: pointer; }
+.acc-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
+.acc-body { padding: 4px 12px 14px; border-top: 1px solid var(--line); }
+.acc .acc-arrow { transition: transform .2s; }
+.acc.open .acc-arrow { transform: rotate(-90deg); }
+.save-sticky { position: sticky; bottom: 92px; z-index: 4; margin-bottom: 14px; box-shadow: 0 6px 20px #0009; }

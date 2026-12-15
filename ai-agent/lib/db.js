@@ -30,6 +30,16 @@ export const DEFAULT_SETTINGS = {
   metaPageId: '',
   metaIgId: '',
   graphVersion: 'v21.0',
+  // Channels: which ones the AI answers
+  enableMessenger: true,
+  enableInstagram: true,
+  enableWhatsapp: true,
+  // WhatsApp Cloud API
+  waPhoneNumberId: '',
+  waToken: '',
+  waAppSecret: '', // only if WhatsApp is on a different Meta app
+  // TikTok (no public DM API yet; kept for the account card)
+  tiktokUsername: '',
 };
 
 let db = null;
@@ -96,6 +106,9 @@ const ENV_MAP = {
   metaPageId: 'META_PAGE_ID',
   metaIgId: 'META_IG_ID',
   model: 'CLAUDE_MODEL',
+  waPhoneNumberId: 'WA_PHONE_NUMBER_ID',
+  waToken: 'WA_TOKEN',
+  waAppSecret: 'WA_APP_SECRET',
 };
 
 export function setting(key) {

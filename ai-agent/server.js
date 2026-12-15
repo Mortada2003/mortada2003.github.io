@@ -41,7 +41,30 @@ app.post('/webhook', express.raw({ type: '*/*', limit: '5mb' }), (req, res) => {
   handleWebhook(body).catch((e) => console.error('webhook error', e));
 });
 
+async function handleWhatsApp(body) {
+  for (const entry of body.entry || []) {
+    for (const ch of entry.changes || []) {
+      const v = ch.value || {};
+      if (ch.field !== 'messages' || !v.messages) continue;
+      if (DB.setting('waPhoneNumberId') && v.metadata?.phone_number_id && v.metadata.phone_number_id !== DB.setting('waPhoneNumberId')) continue;
+      const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
+      for (const m of v.messages) {
+        let text = '';
+        if (m.type === 'text') text = m.text?.body || '';
+        else if (m.type === 'button') text = m.button?.text || '';
+        else if (m.type === 'interactive') text = m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '';
+        else if (m.type === 'image') text = m.image?.caption ? `[صورة] ${m.image.caption}` : '[صورة]';
+        else if (m.type === 'location') text = `[موقع] ${m.location?.latitude},${m.location?.longitude} ${m.location?.address || ''}`;
+        else text = `[${m.type}]`;
+        meta.waMarkRead(m.id);
+        await core.onCustomerMessage({ channel: 'whatsapp', psid: m.from, text, images: [], mid: m.id, name: names[m.from] });
+      }
+    }
+  }
+}
+
 async function handleWebhook(body) {
+  if (body.object === 'whatsapp_business_account') return handleWhatsApp(body);
   const channel = body.object === 'instagram' ? 'instagram' : body.object === 'page' ? 'messenger' : null;
   if (!channel) return;
   for (const entry of body.entry || []) {
@@ -254,6 +277,8 @@ function productFields(b, p = {}) {
     ...p,
     name: String(b.name ?? p.name ?? '').trim(),
     price: Number(b.price ?? p.price) || 0,
+    colors: String(b.colors ?? p.colors ?? '').trim(),
+    sizes: String(b.sizes ?? p.sizes ?? '').trim(),
     variants: String(b.variants ?? p.variants ?? ''),
     description: String(b.description ?? p.description ?? ''),
     image: String(b.image ?? p.image ?? ''),
@@ -316,8 +341,8 @@ app.delete('/api/auto-replies/:id', auth, (req, res) => {
 });
 
 // Settings
-const SECRET_KEYS = ['anthropicApiKey', 'metaAppSecret', 'metaPageToken'];
-const ADMIN_KEYS = [...SECRET_KEYS, 'model', 'effort', 'metaVerifyToken', 'metaPageId', 'metaIgId', 'graphVersion'];
+const SECRET_KEYS = ['anthropicApiKey', 'metaAppSecret', 'metaPageToken', 'waToken', 'waAppSecret'];
+const ADMIN_KEYS = [...SECRET_KEYS, 'model', 'effort', 'metaVerifyToken', 'metaPageId', 'metaIgId', 'graphVersion', 'waPhoneNumberId', 'enableMessenger', 'enableInstagram', 'enableWhatsapp', 'tiktokUsername'];
 app.get('/api/settings', auth, (req, res) => {
   const out = {};
   for (const k of Object.keys(DB.DEFAULT_SETTINGS)) {
@@ -326,6 +351,13 @@ app.get('/api/settings', auth, (req, res) => {
   }
   out.locked = Object.keys(DB.DEFAULT_SETTINGS).filter(DB.envLocked);
   out.webhookUrl = `${req.protocol}://${req.get('host')}/webhook`;
+  out.connected = {
+    messenger: Boolean(DB.setting('metaPageToken')),
+    instagram: Boolean(DB.setting('metaPageToken') && DB.setting('metaIgId')),
+    whatsapp: meta.waConfigured(),
+  };
+  out.channelCounts = {};
+  for (const c of db.conversations) out.channelCounts[c.channel] = (out.channelCounts[c.channel] || 0) + 1;
   out.users = db.users.map((u) => ({ id: u.id, username: u.username, role: u.role }));
   res.json(out);
 });
@@ -341,6 +373,11 @@ app.put('/api/settings', auth, (req, res) => {
   DB.save();
   res.json({ ok: true });
 });
+app.post('/api/accounts/check', auth, adminOnly, wrap(async (req, res) => {
+  const text = await meta.checkConnection(String(req.body.kind || ''));
+  res.json({ ok: true, text });
+}));
+
 app.post('/api/users', auth, adminOnly, wrap((req, res) => {
   const { username, password } = req.body;
   if (!username || !password || String(password).length < 6) throw new Error('اسم وكلمة مرور (6 أحرف على الأقل)');
