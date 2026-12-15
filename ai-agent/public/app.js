@@ -292,7 +292,7 @@ async function loadChat(quiet) {
   document.getElementById('cText').placeholder = state.testMode ? 'اكتب كأنك زبون...' : 'اكتب رد للزبون...';
   const mb = document.getElementById('modeBar');
   mb.innerHTML = c.mode === 'ai'
-    ? `<span class="pill ai">الذكاء يرد</span><span class="muted" style="flex:1">${c.lastError ? '⚠ ' + esc(c.lastError) : ''}</span><button class="btn warn sm" id="hBtn">تحويل لموظف</button>`
+    ? `<span class="pill ai">الذكاء يرد</span><span style="flex:1"></span><button class="btn warn sm" id="hBtn">تحويل لموظف</button>${c.lastError ? `<div class="err">⚠ ${esc(friendlyError(c.lastError))}</div>` : ''}`
     : `<span class="pill human">موظف</span><span class="muted" style="flex:1">${c.handoff ? esc((c.handoff.by === 'ai' ? 'حوّلها الذكاء: ' : 'حوّلها الفريق: ') + (c.handoff.reason || '')) : ''}</span><button class="btn sm" id="rBtn">إرجاع للذكاء</button>`;
   if (state.testMode) mb.innerHTML += `<button class="btn ghost sm" id="resetBtn">مسح</button>`;
   const hb = document.getElementById('hBtn'), rb = document.getElementById('rBtn'), xb = document.getElementById('resetBtn');
@@ -311,6 +311,14 @@ async function loadChat(quiet) {
   for (const o of d.orders) html += `<div class="sys">🧾 طلب #${o.number} • ${n(o.total)} د.ع • ${STATUS[o.status]}</div>`;
   body.innerHTML = html;
   if (!quiet || nearBottom) body.scrollTop = body.scrollHeight;
+}
+
+function friendlyError(e) {
+  if (/credit balance/i.test(e)) return 'رصيد Claude خلص أو ما مشحون. اشحن من console.anthropic.com ← Billing، وبعدها ابعث رسالة جديدة.';
+  if (/api.key|authentication|x-api-key/i.test(e)) return 'مفتاح Claude غلط. حط مفتاح صحيح بالإعدادات.';
+  if (/not set/i.test(e)) return 'مفتاح Claude مو محطوط. ضيفه من الإعدادات.';
+  if (/model/i.test(e) && /not.found|invalid/i.test(e)) return 'اسم الموديل غلط بالإعدادات.';
+  return e;
 }
 
 async function openTest() {

@@ -138,6 +138,7 @@ async function respond(convId) {
       handoff: (reason) => handoff(conv, 'ai', reason),
     });
     if (result.reply) await deliver(conv, 'ai', result.reply);
+    if (conv.lastError) { conv.lastError = null; save(); }
   } catch (e) {
     console.error('AI error', convId, e.message);
     conv.lastError = e.message;

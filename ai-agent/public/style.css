@@ -116,7 +116,7 @@ nav.bottom button.on { color: var(--mint); }
 .chat-bar { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); background: var(--bg); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .chat-bar textarea { flex: 1; resize: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; height: 46px; max-height: 120px; outline: none; }
 .send { background: var(--mint); color: #053528; font-weight: 800; padding: 0 18px; border-radius: 14px; }
-.mode-bar { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); align-items: center; font-size: 13px; }
+.mode-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px; overflow: hidden; border-bottom: 1px solid var(--line); align-items: center; font-size: 13px; }
 
 /* forms */
 .btn { background: var(--mint); color: #053528; font-weight: 800; padding: 11px 16px; border-radius: 14px; }
@@ -153,3 +153,5 @@ textarea.in { min-height: 90px; resize: vertical; line-height: 1.6; }
 .prod-img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: #22355a; flex-shrink: 0; display: grid; place-items: center; font-size: 22px; }
 .fab { position: fixed; bottom: 90px; left: calc(50% - min(240px, 50vw) + 16px); background: var(--mint); color: #053528; width: 54px; height: 54px; border-radius: 18px; font-size: 28px; font-weight: 800; box-shadow: 0 6px 20px #0008; z-index: 9; }
 .item-row { display: grid; grid-template-columns: 1fr 70px 34px; gap: 6px; margin-bottom: 6px; }
+
+.mode-bar .err { flex-basis: 100%; order: 9; color: #ffb4b4; font-size: 12px; line-height: 1.5; word-break: break-word; }
