@@ -1,0 +1,11 @@
+{
+  "name": "لوحة التحكم",
+  "short_name": "لوحة التحكم",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a1222",
+  "theme_color": "#0a1222",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

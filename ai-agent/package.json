@@ -1,0 +1,17 @@
+{
+  "name": "ai-sales-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI sales agent for Facebook & Instagram page messages, with an Arabic admin dashboard",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node scripts/seed-demo.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "express": "^4.21.2"
+  }
+}
