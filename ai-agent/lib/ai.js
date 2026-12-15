@@ -37,7 +37,7 @@ const TOOLS = [
               product_id: { type: 'string', description: 'id from the product list' },
               name: { type: 'string' },
               variant: { type: 'string', description: 'size / colour / option, or empty' },
-              quantity: { type: 'integer', minimum: 1 },
+              quantity: { type: 'integer', description: 'How many, 1 or more' },
             },
             required: ['product_id', 'name', 'variant', 'quantity'],
           },
