@@ -142,15 +142,19 @@ export async function runAgent(history, handlers) {
   let handedOff = false;
   const texts = [];
   for (let step = 0; step < 5; step++) {
+    const model = setting('model') || 'claude-opus-5-5';
+    // Server-side refusal fallbacks exist only on some models; Haiku has none.
+    const fallback = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model)
+      ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
+      : {};
     const res = await anthropic.beta.messages.create({
-      model: setting('model') || 'claude-opus-5-5',
+      model,
       max_tokens: 16000,
       system: [{ type: 'text', text: systemPrompt(), cache_control: { type: 'ephemeral' } }],
       tools: TOOLS,
       messages,
       output_config: { effort: setting('effort') || 'low' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...fallback,
     });
 
     if (res.stop_reason === 'refusal') {
