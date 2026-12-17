@@ -306,7 +306,7 @@ async function loadChat(quiet) {
   const body = document.getElementById('cBody');
   const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
   const who = { customer: '', ai: '🤖 الذكاء', auto: '⚡ رد تلقائي', staff: '👤 موظف' };
-  let html = d.messages.map((m) => `<div class="bubble b-${m.from} ${m.failed ? 'b-failed' : ''}">${(m.images || []).map((u) => `<img src="${esc(u)}" loading="lazy" alt="">`).join('')}${esc(m.text)}<div class="meta">${who[m.from] ? who[m.from] + ' • ' : ''}${time(m.at)}${m.failed ? ' • ⚠ ما انرسلت' : ''}</div></div>`).join('');
+  let html = d.messages.map((m) => `<div class="bubble b-${m.from} ${m.failed ? 'b-failed' : ''}">${(m.images || []).map((u) => `<img src="${esc(u)}" loading="lazy" alt="">`).join('')}${esc(m.text)}<div class="meta">${who[m.from] ? who[m.from] + ' • ' : ''}${time(m.at)}${m.failed ? ' • ⚠ ما انرسلت' : ''}</div>${m.failed && m.error ? `<div class="err">⚠ ${esc(friendlyError(m.error))}</div>` : ''}</div>`).join('');
   if (!d.messages.length) html = `<div class="empty">${state.testMode ? 'اكتب رسالة كأنك زبون حتى تشوف شلون يرد الذكاء.' : 'ماكو رسائل'}</div>`;
   for (const o of d.orders) html += `<div class="sys">🧾 طلب #${o.number} • ${n(o.total)} د.ع • ${STATUS[o.status]}</div>`;
   body.innerHTML = html;
@@ -314,6 +314,24 @@ async function loadChat(quiet) {
 }
 
 function friendlyError(e) {
+  const wa = /WhatsApp (\d+)/.exec(e || '');
+  if (wa) {
+    const code = wa[1];
+    const map = {
+      '131042': 'واتساب رفض الإرسال بسبب طريقة الدفع. أضف طريقة دفع لحساب واتساب من Meta ← WhatsApp Manager ← الفوترة.',
+      '131047': 'مرت أكثر من 24 ساعة على آخر رسالة من الزبون، فواتساب ما يسمح بالرد إلا بقالب.',
+      '131030': 'رقم الزبون مو مضاف لقائمة المستلمين (هذا يصير بس مع رقم التجربة).',
+      '131026': 'ما انوصلت للزبون (يمكن رقمه ما عليه واتساب أو نسخة واتساب قديمة).',
+      '131031': 'حساب واتساب مقفول أو موقوف من Meta. راجع WhatsApp Manager.',
+      '131049': 'Meta وقفت الرسالة حتى تحافظ على جودة الحساب. جرب بعدين.',
+      '131056': 'رسائل كثيرة لنفس الزبون بوقت قصير. انتظر شوية.',
+      '133010': 'الرقم مو مسجّل بواتساب Cloud API. سجّله من صفحة إعداد التشغيل.',
+      '190': 'رمز الواتساب (Token) منتهي أو غلط. سوّي رمز جديد وحطه بالإعدادات.',
+      '10': 'الرمز ما عنده صلاحية على رقم الواتساب. عيّن حساب الواتساب لمستخدم النظام.',
+      '200': 'الرمز ما عنده صلاحية على رقم الواتساب. عيّن حساب الواتساب لمستخدم النظام.',
+    };
+    return (map[code] || 'واتساب ما وصّل الرسالة') + ` (${e})`;
+  }
   if (/credit balance/i.test(e)) return 'رصيد Claude خلص أو ما مشحون. اشحن من console.anthropic.com ← Billing، وبعدها ابعث رسالة جديدة.';
   if (/api.key|authentication|x-api-key/i.test(e)) return 'مفتاح Claude غلط. حط مفتاح صحيح بالإعدادات.';
   if (/not set/i.test(e)) return 'مفتاح Claude مو محطوط. ضيفه من الإعدادات.';

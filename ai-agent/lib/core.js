@@ -146,8 +146,8 @@ async function respond(convId) {
       createOrder: (input) => createOrderFromAI(conv, input),
       handoff: (reason) => handoff(conv, 'ai', reason),
     });
-    if (result.reply) await deliver(conv, 'ai', result.reply);
     if (conv.lastError) { conv.lastError = null; save(); }
+    if (result.reply) await deliver(conv, 'ai', result.reply);
   } catch (e) {
     console.error('AI error', convId, e.message);
     conv.lastError = e.message;
@@ -170,6 +170,15 @@ async function deliver(conv, from, text) {
     }
   }
   addMessage(conv, from, text, { mid: mids[0] });
+}
+
+export function markDeliveryFailed(mid, psid, error) {
+  const db = get();
+  const m = mid && db.messages.find((x) => x.mid === mid);
+  const conv = m ? getConv(m.convId) : findConv('whatsapp', psid);
+  if (m) { m.failed = true; m.error = error; }
+  if (conv) { conv.lastError = error; conv.unread = Math.max(1, conv.unread || 0); }
+  save();
 }
 
 export function handoff(conv, by, reason, user) {

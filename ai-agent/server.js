@@ -45,8 +45,16 @@ async function handleWhatsApp(body) {
   for (const entry of body.entry || []) {
     for (const ch of entry.changes || []) {
       const v = ch.value || {};
-      if (ch.field !== 'messages' || !v.messages) continue;
+      if (ch.field !== 'messages') continue;
       if (DB.setting('waPhoneNumberId') && v.metadata?.phone_number_id && v.metadata.phone_number_id !== DB.setting('waPhoneNumberId')) continue;
+      for (const st of v.statuses || []) {
+        if (st.status !== 'failed') continue;
+        const er = (st.errors || [])[0] || {};
+        const msg = `WhatsApp ${er.code || ''}: ${er.title || er.message || 'failed'}${er.error_data?.details ? ' — ' + er.error_data.details : ''}`;
+        console.error('WA delivery failed', st.recipient_id, msg);
+        core.markDeliveryFailed(st.id, st.recipient_id, msg);
+      }
+      if (!v.messages) continue;
       const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
       for (const m of v.messages) {
         let text = '';
